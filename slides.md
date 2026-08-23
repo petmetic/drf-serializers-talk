@@ -30,12 +30,9 @@ style: |
 
 <!-- _class: lead dark -->
 
-# DRF Serializers
+# Django REST Framework Serializers
 ### Validation, nesting, and knowing when to override what
 
-<span class="star">★</span> throughout, this marks a method you'll usually override
-
-<span class="muted">~20 min · for Python devs with basic Django + DRF</span>
 
 <!--
 Framing: most DRF pain isn't 'how do serializers work' — it's 'which method do I
@@ -52,11 +49,13 @@ which is where seniors still get bitten. Star = override this. Set expectation:
 
 ## What you'll leave with
 
-1. **A mental model** — One class, two directions: read = to_representation, write = validate + save.
+1. **A mental model** — One class, two directions: read = to_representation, write = validate + save + to_representation.
 2. **A validation ladder** — field method → declarative validators → validate(attrs). Use the lowest rung that works.
 3. **A nesting playbook** — prefetch for reads; override create()/update() for writes — nothing else does it for you.
 
-<span class="star">★</span> = override this. *The whole talk is really one question: is this a job for a hook, a validator, or nothing at all?*
+<br>
+
+<span class="star">★</span> = override this. *The whole talk is really one question: is this a job for a specific method, a validator, or nothing at all?*
 
 <!--
 Three promises. (1) The mental model kills half the confusion — people forget a
@@ -64,7 +63,7 @@ serializer runs in two totally different directions. (2) The validation ladder:
 juniors jump straight to validate() or even override to_internal_value; usually
 a field method or a built-in validator is enough. (3) Nesting is the senior
 trap: reads silently N+1, writes silently do nothing until you override
-create/update. Repeat the framing question — hook, validator, or nothing —
+create/update. Repeat the framing question — specific method, validator, or nothing —
 it's the through-line.
 -->
 
@@ -74,13 +73,7 @@ it's the through-line.
 
 ## One serializer, two directions
 
-![h:300 center](diagrams/g1.png)
-
-- Read path: an instance goes OUT. to_representation() builds a primitive dict → JSON.
-- Write path: JSON comes IN. It's parsed, validated, then saved via create()/update().
-- The write path isn't fully separate — it **ends by rejoining the read path**: the saved instance is run back through to_representation() to build the response.
-- Same fields, opposite journeys in the middle. A field can be read-only, write-only, or both.
-- Almost every override you'll write lives on ONE of these three legs — name the leg first.
+![h:425 center](diagrams/g1.png)
 
 <!--
 Draw the split explicitly, but don't oversell it as two fully independent
@@ -91,19 +84,26 @@ end. Ask the room: 'when you override to_representation, does it run on a
 POST?' (yes — any view that returns Response(serializer.data) after save()
 calls it). That matters in practice: to_representation logic can't be scoped to
 'read requests only' just by living in that method. Point at the stars:
-to_representation (shared), validate, create/update, save. Everything later is
-a zoom into the write leg plus the nesting variants.
+to_internal_value/validate_<field>, validate, create/update, save,
+to_representation (shared). Everything later is a zoom into the write leg
+plus the nesting variants. Note the write row's full order, since it's easy
+to get wrong: is_valid() → run_validation() → to_internal_value() (which
+loops fields and calls each validate_<field>() as it goes) → run_validators()
+(the serializer-level Meta.validators=[...] list) → validate(attrs), called
+exactly once, last, only after every field has already passed.
 -->
 
 ---
 
 <span class="kicker">Write path</span>
 
-## The write pipeline — where your hooks live
+## The write pipeline — where your specific methods live
 
-![h:430 center](diagrams/g2.png)
+![h:200 center](diagrams/g2.png)
 
-`is_valid()` drives `run_validation()` → per-field loop → object-level `validate()` → `save()`. The five <span class="star">★</span> are the only spots you normally touch.
+<br>
+
+`is_valid()` drives `run_validation()` → per-field loop → `run_validators()` → object-level `validate()` → `save()`. The five <span class="star">★</span> are the only spots you normally touch.
 
 <!--
 This is the spine of the whole talk — I'll keep coming back to it. Key beats:
@@ -112,9 +112,19 @@ object-level validate(attrs) runs ONCE after, and only if every field passed.
 validated_data is the boundary — before it you have raw-ish attrs, after it
 you're clear to save. Note the five stars: to_internal_value, validate_<field>,
 validate, save→create/update, to_representation. Everything grey/blue is DRF's
-plumbing you inherit for free. If someone asks about run_validators: it's the
-declarative validators=[] rung, sitting between the field method and validate —
-we'll hit it in a few slides.
+plumbing you inherit for free. run_validators() (green, unstarred, bottom-left
+of the second row) is the serializer-level declarative Meta.validators=[...]
+rung, sitting between to_internal_value/validate_<field> and validate(attrs) —
+not something you override, just something that runs.
+
+What validate_<field>() runs after, internally: for each field DRF first calls
+field.get_value(data) to pull the raw value out of the incoming dict, then
+field.run_validation(value), which itself calls to_internal_value() (type
+coercion) followed by run_validators() (the field's declarative validators=[]
+list). Only if that succeeds does DRF call your validate_<field_name>(value)
+method — so by the time your code runs, the value is already coerced and has
+already passed its declarative validators. Whatever validate_<field_name>
+returns becomes the final validated value for that field.
 -->
 
 ---
