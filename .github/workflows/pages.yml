@@ -25,10 +25,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build slides.md -> HTML (Marp)
-        uses: marp-team/marp-cli-action@v1
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          args: --html --allow-local-files slides.md -o dist/index.html
+          node-version: 20
+
+      - name: Build slides.md -> HTML (Marp)
+        run: npx --yes @marp-team/marp-cli@latest --html --allow-local-files slides.md -o dist/index.html
 
       - name: Copy diagrams into dist
         run: |
