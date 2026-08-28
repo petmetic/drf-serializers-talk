@@ -682,7 +682,8 @@ class TrackSerializer(serializers.ModelSerializer):
 class TrackSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        data["is_latest"] = instance == instance.album.tracks.last()
+        mins, secs = divmod(instance.duration_seconds, 60)
+        data["duration_display"] = f"{mins}:{secs:02d}"
         return data
 ```
 
