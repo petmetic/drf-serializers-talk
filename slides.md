@@ -18,9 +18,15 @@ style: |
   li > ul, li > ol { margin: 2px 0; }
   pre { font-size: 14.5px; line-height: 1.28; margin: 8px 0; padding: 10px 14px; }
   code { font-size: 0.92em; }
-  table { font-size: 18px; }
+  table { font-size: 26px; width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 14px; }
   blockquote { font-size: 18px; margin: 8px 0; padding: 4px 14px; }
   img { display: block; margin: 6px auto; max-width: 94%; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+  .cols pre { margin: 8px 0 0; font-size: 23px; }
+  .cols ul { margin-top: 8px; }
+  .cols p { font-size: 23px; line-height: 1.45; }
+  .cols li { font-size: 23px; line-height: 1.45; margin: 12px 0; }
   .kicker { color: #2E8B67; letter-spacing: 2px; font-size: 0.68em; font-weight: bold; text-transform: uppercase; }
   .star { color: #E9A23B; font-weight: bold; }
   .green { color: #2E8B67; font-weight: bold; }
@@ -140,15 +146,18 @@ returns becomes the final validated value for that field.
 | <span class="star">★</span> | `to_internal_value()` | reshape incoming data |
 | <span class="star">★</span> | `to_representation()` | reshape outgoing data |
 | <span class="star">★</span> | `create()` / `update()` | persist — incl. nested |
-| ✓ | `validators=[]` · `save()` | prefer **before** overriding |
+| ✓ | `validators=[]` | reusable / uniqueness rule — **instead of** `validate_<field>()` or `validate(attrs)` |
+| ✓ | `save(**kwargs)` | inject non-client data — **instead of** overriding `create()`/`update()` |
 
 *Next: for each ★, exactly when to reach for it — and when to reach for something simpler.*
 
 <!--
 Quick tour, ~30s each — don't deep-dive here, that's the next slides. The five
-stars are the real override surface. The sixth row is the point of the whole
-talk: validators=[] and save(**kwargs) are the things you should reach for
-BEFORE overriding anything. Tee it up: 'every green choice you make is code you
+stars are the real override surface. The last two rows are the point of the
+whole talk: validators=[] replaces validate_<field>()/validate(attrs) for
+reusable or uniqueness rules, and save(**kwargs) replaces overriding
+create()/update() when all you need is to inject a value DRF didn't get from
+the client (owner, timestamps). Tee it up: 'every checkmark row is code you
 don't have to write or test.' Then move into the validation section.
 -->
 
@@ -156,18 +165,21 @@ don't have to write or test.' Then move into the validation section.
 
 <!-- _class: lead dark -->
 
-## Part 1
+## Part 1 · The write path
 
 # Validation
 
-field method → declarative validators → validate(attrs). Reach for the lowest rung that works.
+field method → declarative validators → validate(attrs). Start with the simplest option that works.
 
 <!--
-Section framing: validation has a ladder. Bottom rung = per-field method
-(cheap, automatic). Middle = declarative validators (reusable, DRF renders the
-error). Top = validate(attrs) for anything cross-field. The mistake is starting
-at the top or, worse, hacking validation into to_internal_value. Three slides:
-the field method, the cross-field trap, and the declarative shortcut.
+Say it explicitly: everything in this section lives on the WRITE path — data
+coming IN, being deserialized and validated. We haven't touched output yet;
+that's part 2. Section framing: validation has a ladder. Bottom rung =
+per-field method (cheap, automatic). Middle = declarative validators
+(reusable, DRF renders the error). Top = validate(attrs) for anything
+cross-field. The mistake is starting at the top or, worse, hacking validation
+into to_internal_value. Three slides: the field method, the cross-field trap,
+and the declarative shortcut.
 -->
 
 ---
@@ -175,6 +187,9 @@ the field method, the cross-field trap, and the declarative shortcut.
 <span class="kicker">When to override</span>
 
 ## validate_&lt;field&gt;() — one field, in isolation
+
+<div class="cols">
+<div>
 
 ```python
 class SignupSerializer(serializers.ModelSerializer):
@@ -188,11 +203,17 @@ class SignupSerializer(serializers.ModelSerializer):
         return value        # must return the value
 ```
 
+</div>
+<div>
+
 - Normalise or check ONE field on its own.
 - You get the coerced Python value, not raw input.
 - DRF finds it by name — zero wiring.
 - Must return the (possibly transformed) value.
 - Only sees its own field. Need siblings? → validate().
+
+</div>
+</div>
 
 <!--
 The workhorse. Name convention validate_<fieldname>; DRF calls it automatically
@@ -207,9 +228,57 @@ rule.
 
 ---
 
+<span class="kicker">Validation · reach for this first</span>
+
+## Prefer declarative validators
+
+<div class="cols">
+<div>
+
+```python
+class Meta:
+    model = Booking
+    validators = [
+        UniqueTogetherValidator(
+            queryset=Booking.objects.all(),
+            fields=["room", "date"],
+            message="Room already booked."),
+    ]
+
+email = serializers.EmailField(validators=[
+    UniqueValidator(queryset=User.objects.all())])
+```
+
+</div>
+<div>
+
+- Rule is reusable, declarative, or a uniqueness constraint.
+- UniqueValidator = one field; UniqueTogether = a combo.
+- DRF renders the 400 and the message for you.
+- Less code to test than a hand-written validate().
+- Reach here **before** writing validate(attrs).
+
+</div>
+</div>
+
+<!--
+The rung people skip. If the rule is 'this field/combo must be unique' or any
+reusable constraint, DRF already ships it. UniqueTogetherValidator needs the
+fields present in the input, so watch out with read_only or defaulted fields
+(common gotcha — mention if time). The payoff: declarative validators are
+data, not code paths; they compose, they're reusable across serializers, and
+DRF formats the error. Only drop to validate(attrs) when the logic is
+genuinely custom and cross-field.
+-->
+
+---
+
 <span class="kicker">Validation · anti-pattern → fix</span>
 
 ## The cross-field trap
+
+<div class="cols">
+<div>
 
 **PROBLEM**
 ```python
@@ -231,7 +300,13 @@ def validate(self, attrs):
     return attrs
 ```
 
+</div>
+<div>
+
 **Why:** initial_data is raw and unvalidated — you skip type coercion and every other field's checks, and ordering bugs creep in. validate(attrs) sees the clean, fully-validated dict.
+
+</div>
+</div>
 
 <!--
 This is THE validation anti-pattern I see most. The tell is self.initial_data
@@ -246,45 +321,12 @@ is trustworthy.
 
 ---
 
-<span class="kicker">Validation · reach for this first</span>
-
-## Prefer declarative validators
-
-```python
-class Meta:
-    model = Booking
-    validators = [
-        UniqueTogetherValidator(
-            queryset=Booking.objects.all(),
-            fields=["room", "date"],
-            message="Room already booked."),
-    ]
-
-email = serializers.EmailField(validators=[
-    UniqueValidator(queryset=User.objects.all())])
-```
-
-- Rule is reusable, declarative, or a uniqueness constraint.
-- UniqueValidator = one field; UniqueTogether = a combo.
-- DRF renders the 400 and the message for you.
-- Less code to test than a hand-written validate().
-- Reach here **before** writing validate(attrs).
-
-<!--
-The rung people skip. If the rule is 'this field/combo must be unique' or any
-reusable constraint, DRF already ships it. UniqueTogetherValidator needs the
-fields present in the input, so watch out with read_only or defaulted fields
-(common gotcha — mention if time). The payoff: declarative validators are
-data, not code paths; they compose, they're reusable across serializers, and
-DRF formats the error. Only drop to validate(attrs) when the logic is
-genuinely custom and cross-field.
--->
-
----
-
 <span class="kicker">Validation/save · anti-pattern → fix</span>
 
 ## Don't override create() just to set a value
+
+<div class="cols">
+<div>
 
 **OVERKILL**
 ```python
@@ -304,7 +346,13 @@ owner = serializers.HiddenField(
     default=serializers.CurrentUserDefault())
 ```
 
+</div>
+<div>
+
 **Rule:** save(**kwargs) merges straight into validated_data. Override create()/update() only when the PERSISTENCE differs (nested writes, side effects) — never just to inject a value.
+
+</div>
+</div>
 
 <!--
 Bridge slide between validation and nesting. Overriding create() to set owner
@@ -321,18 +369,16 @@ nesting section legitimate — there, the persistence genuinely differs.
 
 <!-- _class: lead dark -->
 
-## Part 2
+## Part 2 · The read path
 
-# Output & nesting
-
-Where seniors still get bitten: silent N+1 on reads, silent no-ops on nested writes.
+# Output
 
 <!--
-Reset the room's attention — this is the meatier half. Output shaping first
-(to_representation vs SerializerMethodField, the None gotcha), then the two
-nesting failure modes: reads that quietly N+1, and writes that quietly do
-nothing until you override create/update. These are the bugs that pass code
-review and blow up in production.
+Reset the room's attention. We're switching direction: everything in part 1
+was data coming IN. Now it's data going OUT — the read path, serializing an
+instance back to JSON. One slide here: to_representation vs
+SerializerMethodField, and the None gotcha. Short section, then part 3 is
+where it gets meatier.
 -->
 
 ---
@@ -340,6 +386,9 @@ review and blow up in production.
 <span class="kicker">When to override to_representation()</span>
 
 ## Shaping output: reach for the smallest tool
+
+<div class="cols">
+<div>
 
 ```python
 # one computed field? don't override to_representation
@@ -354,21 +403,60 @@ def to_representation(self, instance):
     return data
 ```
 
+</div>
+<div>
+
 - Add a field → SerializerMethodField (read-only, cheap).
 - Reshape the whole dict / rename keys → to_representation().
 - Always call super() first, then mutate.
 
 **Gotcha:** if the attribute is None, DRF emits null and SKIPS field.to_representation — your custom output never runs on None.
 
+</div>
+</div>
+
 <!--
-Two tools, different sizes. For a single derived/read-only field,
-SerializerMethodField is the answer — no override, clearly read-only. Override
-to_representation only when you're reshaping the whole object: renaming keys,
-formatting, conditionally dropping fields. Always super() first so you start
-from DRF's dict. The None gotcha is subtle and worth a beat: DRF short-circuits
-None to null before calling the field's to_representation, so custom field
-formatting never sees None — handle None in get_attribute or upstream, not in
-to_representation.
+Talking points — say both halves, don't just jump to to_representation:
+
+"This is the only method in the read section we'd want to override, and we
+only override it if we need to reshape the whole dict, rename keys, or drop a
+field based on some other field being present — business logic that only
+matters for the representation layer.
+
+But before you override it — if all you need is ONE extra computed field,
+don't override to_representation for that. Use a SerializerMethodField
+instead: declare the field, write a get_<name> method, done. It's read-only,
+it's cheap, and DRF wires it up for you — zero reason to touch
+to_representation just to bolt on one derived value.
+
+Only reach for overriding to_representation when you're reshaping the WHOLE
+object — renaming keys, formatting several fields together, conditionally
+dropping something. And when you do: always call super() first so you start
+from DRF's already-built dict, then mutate that.
+
+One gotcha worth a beat: if the attribute is None, DRF emits null and SKIPS
+calling the field's to_representation entirely. So if you're doing custom
+formatting in there, it silently never runs on None — handle that case
+earlier (get_attribute) or upstream, not inside to_representation."
+-->
+
+---
+
+<!-- _class: lead dark -->
+
+## Part 3
+
+# Nesting
+
+Silent N+1 on reads, silent no-ops on nested writes, and a shared-child leak that hides from single-object tests.
+
+<!--
+New section, new mode of failure. Everything so far was one flat object. Now:
+what happens when a serializer contains another serializer. Three gotchas,
+both directions — reads silently N+1, writes silently do nothing until you
+override create/update, and a subtler one where many=True reuses a single
+child instance across rows. These are the bugs that pass code review and blow
+up in production, and they're where senior devs still get bitten.
 -->
 
 ---
@@ -377,16 +465,7 @@ to_representation.
 
 ## Nested reads: the silent N+1
 
-![h:270 center](diagrams/g5.png)
-
-- Serialising 100 albums = 101 queries.
-- The query hides inside to_representation — invisible until you profile.
-- Every nested/related field is a latent N+1.
-
-```python
-# view: one line kills it
-Album.objects.prefetch_related("tracks")
-```
+![h:550 center](diagrams/g5.png)
 
 <!--
 The bug that ships. A nested TrackSerializer(many=True) reads album.tracks per
@@ -404,7 +483,8 @@ catches it. Rule of thumb: every nested serializer field is a prefetch you owe.
 
 ## Nested writes: DRF won't save it for you
 
-![h:270 center](diagrams/g4.png)
+<div class="cols" style="grid-template-columns: 0.8fr 1.2fr;">
+<div>
 
 - many=True validates the children just fine…
 - …but ModelSerializer.create()/update() refuse to save nested relations.
@@ -413,6 +493,14 @@ catches it. Rule of thumb: every nested serializer field is a prefetch you owe.
 > "The .create() method does not support writable nested fields by default."
 
 → overriding create() and update() is **mandatory** here, not optional.
+
+</div>
+<div>
+
+![h:530 center](diagrams/g4.png)
+
+</div>
+</div>
 
 <!--
 Contrast with the earlier 'don't override create() for a value' — here
@@ -430,6 +518,9 @@ people recognise it. Next two slides: the create and update implementations.
 
 ## Override create() for nested writes
 
+<div class="cols">
+<div>
+
 ```python
 class AlbumSerializer(serializers.ModelSerializer):
     tracks = TrackSerializer(many=True)
@@ -446,10 +537,16 @@ class AlbumSerializer(serializers.ModelSerializer):
         return album
 ```
 
+</div>
+<div>
+
 - pop the nested key first — the parent model can't accept it.
 - Create the parent, then the children with the FK set.
 - bulk_create keeps it to one INSERT for the children.
 - Same shape for M2M-through or any side effect.
+
+</div>
+</div>
 
 <!--
 The canonical nested create. Three moves: pop the nested key (Album() would
@@ -467,6 +564,9 @@ decisions you want visible.
 
 ## update() is the hard one — decide your sync
 
+<div class="cols">
+<div>
+
 ```python
 def update(self, instance, validated_data):
     tracks = validated_data.pop("tracks", None)
@@ -479,20 +579,50 @@ def update(self, instance, validated_data):
     return instance
 ```
 
+</div>
+<div>
+
 - Replace (delete + recreate): simplest, but churns PKs & breaks FKs to tracks.
 - Production: match on id → create new / update existing / delete missing.
 - Respect PATCH: only touch keys that are present.
 - This is a domain call — DRF stays out of it deliberately.
 
+</div>
+</div>
+
 <!--
-Update is where nesting actually hurts. The delete-and-recreate shown is the
-simplest correct-ish approach, but call out the cost: track PKs change every
-save, anything FK'd to a track breaks, and you write more rows than needed.
-The grown-up version diffs by id: incoming with id + exists → update; without
-id → create; existing not in payload → delete. And honour partial updates — if
-tracks isn't in validated_data on a PATCH, leave the children alone (that's
-the `is not None` guard). Bottom line: DRF punts this to you because 'the
-right sync' is a business decision.
+Talking points — this slide got skipped in the last run-through, don't let
+that happen again, it's the hardest one:
+
+"We just saw create() — pop the nested data, create the parent, bulk-create
+the children. update() looks like it should be the same idea, but it's
+genuinely harder, and this is where I've seen even senior devs get bitten.
+
+Same shape at first — pop tracks out of validated_data, update the parent's
+own fields, save it. Then, if tracks were actually sent, delete all the
+existing ones and bulk-create the new list from scratch.
+
+That's the simplest thing that works, and it's fine for a demo or an internal
+tool. But in production it has real costs: every track gets a brand new
+primary key on every save. If anything else points at a track by id — a
+favorites table, an audit log, a bookmarked URL — that reference silently
+breaks. And you're doing a full delete-and-reinsert even if only one track's
+title changed.
+
+The production version diffs by id instead: incoming items with an id that
+still exist get updated in place; items with no id are new, so you create
+them; existing children not in the incoming payload get deleted. Three
+branches instead of one delete-all-then-recreate.
+
+One line worth pointing at: `if tracks is not None`. On a PATCH request the
+client might not send tracks at all — they're just updating the title. Without
+that guard you'd wipe out all the children just because they weren't in this
+particular request. That's what protects partial updates.
+
+And notice: DRF doesn't help you here at all. Not a bug, not a gap —
+deliberate. What syncing a list of children actually means for your app is a
+business decision, not a serialization decision, so DRF punts it entirely to
+you."
 -->
 
 ---
@@ -500,6 +630,9 @@ right sync' is a business decision.
 <span class="kicker">Nesting · both directions</span>
 
 ## The shared-child gotcha
+
+<div class="cols">
+<div>
 
 ```python
 # many=True builds ONE child, reused for every row
@@ -509,6 +642,9 @@ class TrackSerializer(serializers.ModelSerializer):
         ...
 ```
 
+</div>
+<div>
+
 - many=True wraps ONE child instance in a ListSerializer.
 - That child is reused for every item in the list.
 - Stash state on self and row 2 sees row 1's data.
@@ -516,14 +652,33 @@ class TrackSerializer(serializers.ModelSerializer):
 
 **Rare, but brutal to debug:** the bug only appears with more than one item, so single-object tests pass.
 
+</div>
+</div>
+
 <!--
-Short but memorable. many=True doesn't make N serializers — it makes one child
-inside a ListSerializer and reuses it per row. So any per-item state you park
-on self bleeds into the next item. Symptom: everything's fine with one object,
-wrong the moment the list has two — which is why it slips through tests. Rule:
-nested serializer methods must be pure; pass data through locals and return
-values, never self attributes. Good place to pause for questions before the
-recap.
+Talking points — you weren't sure this one was even in the deck last time,
+it is, and it's short:
+
+"One more gotcha, and it's a genuinely sneaky one. When you write
+TrackSerializer(many=True), it feels like DRF spins up a separate serializer
+instance per track. It doesn't. many=True wraps a SINGLE child instance
+inside a ListSerializer, and that one instance gets reused for every item in
+the list, one after another.
+
+That matters the moment you stash anything on self inside a child method —
+here, self._row = instance. Row one runs, sets self._row, does its thing.
+Row two runs on the SAME instance, overwrites self._row — and if row one's
+logic hadn't finished reading it yet, or you're relying on it later, you're
+now looking at row one's data while processing row two.
+
+The reason this one is brutal in practice: it only shows up once your list
+has more than one item. Test it with a single object — which is what most
+people reach for first — and it passes clean. It's only in production, with
+a real multi-row list, that it breaks. Rule of thumb: nested serializer
+methods need to be pure — pass data through locals and return values, never
+park state on self."
+
+Good place to pause for questions before the recap.
 -->
 
 ---
@@ -532,13 +687,7 @@ recap.
 
 ## The override decision map
 
-![h:300 center](diagrams/g3.png)
-
-- Start from the GOAL, not the method.
-- Amber ★ = you override it.
-- Green = prefer this instead of overriding.
-- Two greens matter most: validators=[] and save(**kwargs) — they delete override code.
-- **Screenshot this slide.**
+![h:530 center](diagrams/g3.png)
 
 <!--
 The takeaway slide — the one they'll photograph. Walk top to bottom by goal:
@@ -557,20 +706,26 @@ the lowest-cost tool. Every green box is code you didn't write. Pause here.
 # Recap
 
 <span class="star">★</span> **Two directions, one class**
-to_representation goes out; validate + save come in. Name the path first.
+
+<br>
 
 <span class="star">★</span> **Climb the validation ladder**
-field method → validators=[] → validate(attrs). Lowest rung that works.
+field method → validators=[] → validate(attrs). Start with the simplest option that works.
+
+<br>
 
 <span class="star">★</span> **Override for behaviour, not values**
 save(**kwargs) / HiddenField before create(). Override when persistence differs.
 
+<br>
+
 <span class="star">★</span> **Nesting is opt-in work**
 prefetch_related for reads; hand-written create()/update() for writes.
 
-**Docs:** [Serializers](https://www.django-rest-framework.org/api-guide/serializers/) · [Validators](https://www.django-rest-framework.org/api-guide/validators/) · [Relations](https://www.django-rest-framework.org/api-guide/relations/) · [Fields](https://www.django-rest-framework.org/api-guide/fields/)
+<br>
+<br>
 
-### Thanks — questions?
+**Docs:** [Serializers](https://www.django-rest-framework.org/api-guide/serializers/) · [Validators](https://www.django-rest-framework.org/api-guide/validators/) · [Relations](https://www.django-rest-framework.org/api-guide/relations/) · [Fields](https://www.django-rest-framework.org/api-guide/fields/)
 
 <!--
 Land the four reflexes: (1) name the direction, (2) climb the ladder don't
