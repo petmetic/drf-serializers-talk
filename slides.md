@@ -667,12 +667,23 @@ missing, buy only what's new. More steps, but nothing gets broken by mistake.
 <div class="cols">
 <div>
 
+**PROBLEM**
 ```python
 # many=True builds ONE child, reused for every row
 class TrackSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         self._row = instance     # ✗ leaks into next row
         ...
+```
+
+**FIX**
+```python
+# ✓ pass instance through locals — never stash on self
+class TrackSerializer(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["is_latest"] = instance == instance.album.tracks.last()
+        return data
 ```
 
 </div>
