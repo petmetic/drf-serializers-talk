@@ -228,51 +228,6 @@ rule.
 
 ---
 
-<span class="kicker">Validation · reach for this first</span>
-
-## Prefer declarative validators
-
-<div class="cols">
-<div>
-
-```python
-class Meta:
-    model = Booking
-    validators = [
-        UniqueTogetherValidator(
-            queryset=Booking.objects.all(),
-            fields=["room", "date"],
-            message="Room already booked."),
-    ]
-
-email = serializers.EmailField(validators=[
-    UniqueValidator(queryset=User.objects.all())])
-```
-
-</div>
-<div>
-
-- Rule is reusable, declarative, or a uniqueness constraint.
-- UniqueValidator = one field; UniqueTogether = a combo.
-- DRF renders the 400 and the message for you.
-- Less code to test than a hand-written validate().
-- Reach here **before** writing validate(attrs).
-
-</div>
-</div>
-
-<!--
-The rung people skip. If the rule is 'this field/combo must be unique' or any
-reusable constraint, DRF already ships it. UniqueTogetherValidator needs the
-fields present in the input, so watch out with read_only or defaulted fields
-(common gotcha — mention if time). The payoff: declarative validators are
-data, not code paths; they compose, they're reusable across serializers, and
-DRF formats the error. Only drop to validate(attrs) when the logic is
-genuinely custom and cross-field.
--->
-
----
-
 <span class="kicker">Validation · anti-pattern → fix</span>
 
 ## The cross-field trap
@@ -317,6 +272,51 @@ you can attach the error to a specific field with a dict. Attaching to
 password_confirm (not non_field_errors) makes the frontend highlight the right
 box. Mention: validate() only runs if every field-level check passed, so attrs
 is trustworthy.
+-->
+
+---
+
+<span class="kicker">Validation · reach for this first</span>
+
+## Prefer declarative validators
+
+<div class="cols">
+<div>
+
+```python
+class Meta:
+    model = Booking
+    validators = [
+        UniqueTogetherValidator(
+            queryset=Booking.objects.all(),
+            fields=["room", "date"],
+            message="Room already booked."),
+    ]
+
+email = serializers.EmailField(validators=[
+    UniqueValidator(queryset=User.objects.all())])
+```
+
+</div>
+<div>
+
+- Rule is reusable, declarative, or a uniqueness constraint.
+- UniqueValidator = one field; UniqueTogether = a combo.
+- DRF renders the 400 and the message for you.
+- Less code to test than a hand-written validate().
+- Reach here **before** writing validate(attrs).
+
+</div>
+</div>
+
+<!--
+The rung people skip. If the rule is 'this field/combo must be unique' or any
+reusable constraint, DRF already ships it. UniqueTogetherValidator needs the
+fields present in the input, so watch out with read_only or defaulted fields
+(common gotcha — mention if time). The payoff: declarative validators are
+data, not code paths; they compose, they're reusable across serializers, and
+DRF formats the error. Only drop to validate(attrs) when the logic is
+genuinely custom and cross-field.
 -->
 
 ---
