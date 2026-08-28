@@ -36,8 +36,8 @@ style: |
 
 <!-- _class: lead dark -->
 
-# Break It Before Prod Does
-### DRF serializers, overrides, and the bugs hiding in plain sight
+# Stop Overriding Everything
+### DRF serializers, validation, and knowing when to leave well enough alone
 
 
 <!--
