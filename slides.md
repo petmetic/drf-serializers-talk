@@ -8,6 +8,8 @@ style: |
   h1, h2 { font-family: Cambria, Georgia, serif; color: #0C4B33; }
   h1 { font-size: 40px; margin: 0 0 8px; }
   h2 { font-size: 27px; margin: 0 0 10px; }
+  h3 { font-family: Calibri, Arial, sans-serif; font-size: 18px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; color: #2E8B67; margin: 0 0 6px; }
+  section.dark h3 { color: #6FCBA0; }
   section.lead h1 { color: #FFFFFF; }
   section.dark { background: #0B2E22; color: #FFFFFF; }
   section.dark h1, section.dark h2 { color: #FFFFFF; }
@@ -36,8 +38,11 @@ style: |
 
 <!-- _class: lead dark -->
 
+### Django REST Framework
+
 # Stop Overriding Everything
-### DRF serializers, validation, and knowing when to leave well enough alone
+
+## serializers, validation, and knowing when to leave well enough alone
 
 
 <!--
