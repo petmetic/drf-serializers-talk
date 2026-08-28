@@ -224,6 +224,11 @@ strictly single-field — self.initial_data is the only way to peek at siblings
 and that's a smell we'll kill on the next slide. Good uses: normalising
 (lowercase email), a uniqueness check with a custom message, a cheap business
 rule.
+
+ELI5: it's like a teacher checking one kid's spelling test, all by itself —
+tidy up the messy handwriting first (that's the coercion), then look and see
+if it's right. If two kids already used the same answer, say "taken." You
+always have to hand the paper back, or it just vanishes.
 -->
 
 ---
@@ -272,6 +277,11 @@ you can attach the error to a specific field with a dict. Attaching to
 password_confirm (not non_field_errors) makes the frontend highlight the right
 box. Mention: validate() only runs if every field-level check passed, so attrs
 is trustworthy.
+
+ELI5: comparing two kids' answers is easier once both papers are graded and
+neat. Peeking at someone's messy rough draft (initial_data) to compare against
+is asking for trouble — wait for the clean, final versions of both (attrs),
+then compare.
 -->
 
 ---
@@ -317,6 +327,10 @@ fields present in the input, so watch out with read_only or defaulted fields
 data, not code paths; they compose, they're reusable across serializers, and
 DRF formats the error. Only drop to validate(attrs) when the logic is
 genuinely custom and cross-field.
+
+ELI5: instead of writing your own note that says "check nobody else picked
+this name," you just put a sticker on the box that says "one per customer" —
+and the store (DRF) enforces it for you. No note to write, no note to forget.
 -->
 
 ---
@@ -363,6 +377,11 @@ declare it once with HiddenField + CurrentUserDefault so it's automatic and
 testable. Land the rule hard: override create/update for BEHAVIOUR (how it
 saves), not for VALUES (what gets saved). That rule is exactly what makes the
 nesting section legitimate — there, the persistence genuinely differs.
+
+ELI5: if you just need to write your name on a letter before it's mailed, you
+don't build a whole new mail truck — you just write your name on it right
+before it goes (save(owner=...)). Building a new truck (overriding create())
+is a lot of extra work for one little name.
 -->
 
 ---
@@ -438,6 +457,10 @@ One gotcha worth a beat: if the attribute is None, DRF emits null and SKIPS
 calling the field's to_representation entirely. So if you're doing custom
 formatting in there, it silently never runs on None — handle that case
 earlier (get_attribute) or upstream, not inside to_representation."
+
+ELI5: if a finished drawing just needs one more sticker, you stick the
+sticker on — you don't repaint the whole picture. Only repaint the whole
+thing (to_representation) when you're changing more than one spot at once.
 -->
 
 ---
@@ -556,6 +579,10 @@ back the album — mention it. This is also where side effects belong (fire an
 event, write an audit row) because you're already owning persistence. Keep it
 boring and explicit; clever nested-write libraries exist but hide exactly the
 decisions you want visible.
+
+ELI5: you're packing a lunchbox and some snacks. You can't put snacks in a
+lunchbox that doesn't exist yet — so first you make the lunchbox, THEN drop
+the snacks in and label each one with which lunchbox it belongs to.
 -->
 
 ---
@@ -623,6 +650,12 @@ And notice: DRF doesn't help you here at all. Not a bug, not a gap —
 deliberate. What syncing a list of children actually means for your app is a
 business decision, not a serialization decision, so DRF punts it entirely to
 you."
+
+ELI5: your friend hands you an updated list of their favorite toy cars.
+Simplest way: throw out ALL their old cars and buy the whole list fresh — but
+now car #7's old "this is MY car" sticker points at a car that's gone. Better
+way: keep the cars still on the list, fix the ones that changed, toss what's
+missing, buy only what's new. More steps, but nothing gets broken by mistake.
 -->
 
 ---
@@ -677,6 +710,12 @@ people reach for first — and it passes clean. It's only in production, with
 a real multi-row list, that it breaks. Rule of thumb: nested serializer
 methods need to be pure — pass data through locals and return values, never
 park state on self."
+
+ELI5: imagine one teacher grading every kid's test with the SAME sticky note
+to write down whose test it is. If they forget to peel it off between
+students, kid #2's test might still say kid #1's name on it. Give each grading
+pass its own scratch paper (a local variable), not one shared sticky note
+(self).
 
 Good place to pause for questions before the recap.
 -->
