@@ -36,8 +36,8 @@ style: |
 
 <!-- _class: lead dark -->
 
-# Django REST Framework Serializers
-### Validation, nesting, and knowing when to override what
+# Break It Before Prod Does
+### DRF serializers, overrides, and the bugs hiding in plain sight
 
 
 <!--
