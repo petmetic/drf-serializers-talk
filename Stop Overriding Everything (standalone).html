@@ -383,30 +383,38 @@ document.addEventListener('DOMContentLoaded', async function() {
   </script>
   <script>
   (function () {
-    var TOTAL = 24;
-    var idx = 0;
+    // Bridges deck-stage's own navigation signal to a notes window in
+    // another tab, instead of guessing from raw keypresses. deck-stage
+    // fires 'slidechange' (bubbles + composes out of shadow DOM) on every
+    // navigation — keyboard, click, tap, thumbnail rail, and the Reset (R)
+    // button all go through it — and also self-posts the same info via
+    // window.postMessage as a legacy fallback. We listen to both so we
+    // catch it regardless of which fires first in this build.
     var bc = null;
     try { bc = new BroadcastChannel('drf-talk-sync'); } catch (e) {}
+    var last = { index: 0, total: null };
+
     function broadcast() {
-      if (bc) bc.postMessage({ type: 'nav', index: idx, total: TOTAL });
+      if (bc) bc.postMessage({ type: 'nav', index: last.index, total: last.total });
     }
-    window.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
-        idx = Math.min(idx + 1, TOTAL - 1); broadcast();
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-        idx = Math.max(idx - 1, 0); broadcast();
-      } else if (e.key === 'Home') {
-        idx = 0; broadcast();
-      } else if (e.key === 'End') {
-        idx = TOTAL - 1; broadcast();
+    function onNav(index, total) {
+      last = { index: index, total: total };
+      broadcast();
+    }
+
+    document.addEventListener('slidechange', function (e) {
+      if (e.detail) onNav(e.detail.index, e.detail.total);
+    });
+    window.addEventListener('message', function (e) {
+      if (e.data && typeof e.data.slideIndexChanged === 'number') {
+        onNav(e.data.slideIndexChanged, e.data.deckTotal);
       }
-    }, true);
+    });
     if (bc) {
       bc.onmessage = function (ev) {
         if (ev.data && ev.data.type === 'request-state') broadcast();
       };
     }
-    window.addEventListener('load', broadcast);
   })();
   </script>
 </body>

@@ -12,19 +12,25 @@ validation, nesting, and when to override which method.
 - **`speaker-notes.html`** — a separate presenter console: current slide's
   notes (large), a preview of the next slide, a slide list for jumping
   around, and an elapsed-time clock. Open it on your own laptop screen while
-  the deck above is projected/shared — see "Presenting" below.
+  the deck above is projected/shared — see "Presenting" below. 26 slides,
+  in the deck's actual slide order (same order the deck itself numbers them
+  in, left to right through the file).
 
 ## Presenting
 
 1. Open **`Stop Overriding Everything (standalone).html`** — this is what
    the audience sees. Put it on the projector / share this window. Advance
-   slides with →/Space (back with ←).
+   slides with →/Space (back with ←), or the deck's own on-screen prev/next
+   controls.
 2. Open **`speaker-notes.html`** in a second window on your own screen —
    this is only for you.
 3. When both are open in the same browser from the **same origin** (e.g.
    both loaded from the published GitHub Pages URLs, not two local
-   double-clicked files), the notes window auto-follows the deck as you
-   press →/← in it — no separate clicking needed. The badge in the notes
+   double-clicked files), the notes window auto-follows the deck. This
+   listens to the deck's own navigation signal (a `slidechange` event /
+   `postMessage` it already fires internally), so it follows *every* way
+   of moving through the deck — keyboard, click, tap, the thumbnail rail,
+   and the Reset button — not just arrow keys. The badge in the notes
    window's header shows "synced to deck" once this kicks in.
 4. If you ever open the notes page first, or the two drift out of step,
    click any slide title in the notes window's right-hand list to jump
@@ -38,14 +44,25 @@ any local static server) is the reliable path. Either way, the notes window
 also works perfectly well as a manual, click-through set of note cards if
 sync doesn't connect.
 
+**Known limitation — the deck's Reset button doesn't reset everything.**
+The deck keeps every slide mounted (hidden, not removed) so state like
+form inputs or embedded video survives navigation — that's intentional,
+documented behavior of the underlying deck component, not something this
+repo's scripts touch. One side effect: the "Decision map" slide reveals its
+six rows one at a time as you advance past it, and that reveal state is
+*not* cleared by Reset (R) or by navigating back to it — if you've already
+played through it once, it'll show fully revealed on your next pass. If you
+need a truly clean run-through, reload the page instead of using Reset.
+
 ## Editing
 
 The deck is a design-canvas export, not source markup meant for hand
 editing — make changes in the original canvas/design tool and re-export
 over this file. If you do, re-run the extraction below to regenerate
 `speaker-notes.html` from the new file's embedded `data-speaker-notes`
-attributes (order is driven by each slide's `data-screen-label`, not its
-position in the file — the canvas doesn't guarantee those match).
+attributes, in the order each `<section class="slide">` appears in the
+file — that's the same order the deck's own script uses internally to
+number and navigate slides.
 
 ## Publishing to GitHub Pages
 
