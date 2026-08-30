@@ -1,11 +1,11 @@
-name: Build and deploy slides
+name: Deploy talk to Pages
 
 on:
   push:
     branches: [main]
     paths:
-      - "slides.md"
-      - "diagrams/**"
+      - "Stop Overriding Everything (standalone).html"
+      - "speaker-notes.html"
       - ".github/workflows/pages.yml"
   workflow_dispatch: {}
 
@@ -25,18 +25,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Build slides.md -> HTML (Marp)
-        run: npx --yes @marp-team/marp-cli@latest --html --allow-local-files slides.md -o dist/index.html
-
-      - name: Copy diagrams into dist
+      - name: Assemble dist
         run: |
-          mkdir -p dist/diagrams
-          cp -r diagrams/* dist/diagrams/
+          mkdir -p dist
+          cp "Stop Overriding Everything (standalone).html" "dist/index.html"
+          cp "speaker-notes.html" "dist/speaker-notes.html"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

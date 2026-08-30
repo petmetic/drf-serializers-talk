@@ -5,78 +5,59 @@ validation, nesting, and when to override which method.
 
 ## Files
 
-- **`slides.md`** — the talk, as [Marp](https://marp.app) markdown. Renders as
-  slides; diffs like normal text in PRs. Speaker notes are HTML comments
-  (`<!-- ... -->`) under each slide — visible in Marp's presenter view, not on
-  the slide itself.
-- **`diagrams/`** — the five PNG diagrams the slides embed (write pipeline,
-  override decision map, nested read/write flows, etc).
-- **`drawio/serializers-talk.drawio`** — the same five diagrams, editable in
-  [draw.io](https://app.diagrams.net) / the VS Code Draw.io extension. Edit
-  here, re-export PNGs into `diagrams/` if you change them. This is the
-  source of truth for the talk's diagrams.
-- **`drawio/drf-serializer-flows.drawio`** — a separate, more detailed
-  6-page reference diagram (full validation/read/write/nested flows with
-  method-level grouping boxes). Not used by the slides — useful as deeper
-  backup material or a standalone reference doc.
+- **`Stop Overriding Everything (standalone).html`** — the talk deck. A
+  self-contained export (fonts, scripts, and diagrams all embedded) — open it
+  directly in a browser, no build step, no server needed. This is the
+  audience-facing view: **it never displays speaker notes.**
+- **`speaker-notes.html`** — a separate presenter console: current slide's
+  notes (large), a preview of the next slide, a slide list for jumping
+  around, and an elapsed-time clock. Open it on your own laptop screen while
+  the deck above is projected/shared — see "Presenting" below.
 
-## Viewing / presenting
+## Presenting
 
-**VS Code:** install the [Marp for VS Code](https://marketplace.visualstudio.com/items?itemName=marp-team.marp-vscode)
-extension, open `slides.md`, click the preview icon.
+1. Open **`Stop Overriding Everything (standalone).html`** — this is what
+   the audience sees. Put it on the projector / share this window. Advance
+   slides with →/Space (back with ←).
+2. Open **`speaker-notes.html`** in a second window on your own screen —
+   this is only for you.
+3. When both are open in the same browser from the **same origin** (e.g.
+   both loaded from the published GitHub Pages URLs, not two local
+   double-clicked files), the notes window auto-follows the deck as you
+   press →/← in it — no separate clicking needed. The badge in the notes
+   window's header shows "synced to deck" once this kicks in.
+4. If you ever open the notes page first, or the two drift out of step,
+   click any slide title in the notes window's right-hand list to jump
+   straight to it — the deck itself is untouched by this, so there's no
+   risk of a stray click there disrupting what the audience sees.
 
-**CLI** (no install needed, via `npx`):
-
-```bash
-# HTML you can open in any browser
-npx @marp-team/marp-cli slides.md -o slides.html --allow-local-files
-
-# PDF (needs a local Chrome/Chromium/Edge/Firefox install)
-npx @marp-team/marp-cli slides.md -o slides.pdf --allow-local-files
-
-# PowerPoint
-npx @marp-team/marp-cli slides.md -o slides.pptx --allow-local-files
-```
-
-`--allow-local-files` is required because the deck references local images
-in `diagrams/`.
+Cross-window sync uses `BroadcastChannel`, which requires both pages to
+share an origin. Two files opened straight from disk (`file://`) may not
+reliably sync depending on the browser — running through GitHub Pages (or
+any local static server) is the reliable path. Either way, the notes window
+also works perfectly well as a manual, click-through set of note cards if
+sync doesn't connect.
 
 ## Editing
 
-- Slide breaks are `---` on their own line.
-- `<!-- _class: lead dark -->` before a slide gives it the dark title-slide
-  treatment; omit it for the default light content slides.
-- Speaker notes: any `<!-- ... -->` comment block is treated as notes, not
-  shown on the rendered slide.
-- Keep bullet lists to ~5 items and code blocks to ~10 lines per slide — the
-  theme's font sizes were tuned to fit that; going much bigger will overflow
-  the slide (there's no auto-shrink in Marp).
+The deck is a design-canvas export, not source markup meant for hand
+editing — make changes in the original canvas/design tool and re-export
+over this file. If you do, re-run the extraction below to regenerate
+`speaker-notes.html` from the new file's embedded `data-speaker-notes`
+attributes (order is driven by each slide's `data-screen-label`, not its
+position in the file — the canvas doesn't guarantee those match).
 
 ## Publishing to GitHub Pages
 
-This repo includes `.github/workflows/pages.yml`, which builds `slides.md` to
-HTML with Marp and deploys it to GitHub Pages on every push to `main`. No
-token handling needed — GitHub Actions provisions its own deploy credentials
-for this.
+`.github/workflows/pages.yml` copies the deck and the notes page into
+`dist/` and deploys them to GitHub Pages on every push to `main` that
+touches either file. No build step, no token handling — GitHub Actions
+provisions its own deploy credentials.
 
 **One-time setup** (in the repo's web UI, after the first push):
-Settings → Pages → **Source: GitHub Actions**. That's it — no branch to
-create, no secrets to add.
+Settings → Pages → **Source: GitHub Actions**.
 
-**To push this repo for the first time**, from inside this folder:
-
-```bash
-git init
-git add .
-git commit -m "DRF serializers talk"
-gh repo create <your-repo-name> --public --source=. --push
-```
-
-(`gh repo create ... --push` creates the GitHub repo and pushes in one step.
-If the repo already exists: `git remote add origin <url> && git push -u origin main`.)
-
-After the first push, open the repo's **Actions** tab to watch the build, then
-**Settings → Pages** to grab the published URL
-(`https://<you>.github.io/<repo-name>/`). Every later push to `slides.md` or
-`diagrams/` re-triggers the build automatically.
-
+After a push, open the repo's **Actions** tab to watch the deploy, then hit
+`https://<you>.github.io/<repo-name>/` for the deck and
+`https://<you>.github.io/<repo-name>/speaker-notes.html` for the notes
+console.

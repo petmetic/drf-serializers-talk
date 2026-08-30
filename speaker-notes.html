@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speaker Notes — Stop Overriding Everything</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎤</text></svg>">
+<style>
+  :root {
+    --bg: #14151a;
+    --panel: #1c1e26;
+    --panel-2: #23252f;
+    --border: #33353f;
+    --text: #eef0f4;
+    --text-dim: #9a9dab;
+    --accent: #7c9aff;
+    --accent-dim: #3a4a8f;
+    --ok: #6fcf97;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 14px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  header h1 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .counter {
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .timer {
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  .timer:hover { color: var(--text); }
+  .sync-badge {
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .sync-badge.live { color: var(--ok); border-color: var(--ok); }
+  .progress {
+    flex: 1;
+    min-width: 120px;
+    height: 4px;
+    background: var(--panel-2);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress > div {
+    height: 100%;
+    background: var(--accent);
+    transition: width .25s ease;
+  }
+  main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  .current {
+    flex: 1;
+    padding: 40px 56px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .current .kicker {
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .current h2 {
+    font-size: 28px;
+    margin: 0 0 24px;
+    font-weight: 700;
+  }
+  .current .notes-text {
+    font-size: 26px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    color: var(--text);
+    max-width: 900px;
+  }
+  .current .notes-text.empty {
+    color: var(--text-dim);
+    font-style: italic;
+    font-size: 20px;
+  }
+  aside {
+    width: 340px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .next-preview {
+    padding: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .next-preview .kicker {
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .next-preview h3 {
+    font-size: 16px;
+    margin: 0 0 8px;
+  }
+  .next-preview p {
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 1.5;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .slide-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+  }
+  .slide-list button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 13px;
+    padding: 8px 20px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .slide-list button:hover { background: var(--panel-2); color: var(--text); }
+  .slide-list button.current-item {
+    background: var(--accent-dim);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .slide-list .num {
+    display: inline-block;
+    width: 26px;
+    color: var(--text-dim);
+  }
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 16px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+  }
+  footer button {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 15px;
+    padding: 10px 22px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  footer button:hover { border-color: var(--accent); }
+  footer button:disabled { opacity: .35; cursor: default; }
+  footer .hint {
+    color: var(--text-dim);
+    font-size: 12px;
+  }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Stop Overriding Everything — Speaker Notes</h1>
+  <span class="counter" id="counter">1 / 24</span>
+  <div class="progress"><div id="progressBar" style="width:0%"></div></div>
+  <span class="timer" id="timer" title="Click to reset">00:00</span>
+  <span class="sync-badge" id="syncBadge">manual</span>
+</header>
+<main>
+  <div class="current">
+    <div class="kicker" id="curKicker">Slide 1</div>
+    <h2 id="curLabel"></h2>
+    <div class="notes-text" id="curNotes"></div>
+  </div>
+  <aside>
+    <div class="next-preview">
+      <div class="kicker">Up next</div>
+      <h3 id="nextLabel"></h3>
+      <p id="nextNotes"></p>
+    </div>
+    <div class="slide-list" id="slideList"></div>
+  </aside>
+</main>
+<footer>
+  <button id="prevBtn">&larr; Prev</button>
+  <span class="hint">Auto-follows the deck when opened alongside it &middot; &larr;/&rarr; also work here</span>
+  <button id="nextBtn">Next &rarr;</button>
+</footer>
+<script>
+var SLIDES = [{"n": 1, "screen": 1, "label": "Title", "notes": "Hi my name is Meta  I am exited to be here. Today, let's chat about Django Rest Framework Serializers. \nWhat are they, why we need them and when to override or define methods in DRF.\nIt was challenging for me in the beginning to grasp the concept of when to do what. \n\nHopefully this talk will clarify the questions for you.\n\nSerializers..."}, {"n": 2, "screen": 2, "label": "Serializer is…", "notes": "are the gatekeepers of your data. They are the guard and translator."}, {"n": 3, "screen": 3, "label": "What you'll leave with", "notes": "By the end of this talk you will leave with a mental model of how the serializer is structured in django rest frameworks, when to use each validator and method and  how to prefetch reads and what to do for writes in nested serializers."}, {"n": 4, "screen": 3, "label": "Two directions", "notes": "The frameworks serializers holds both the read and write paths of data. \n\nThe READ path takes data from the model and transforms it to the data format requested by the view.\n\nThe WRITE path received data from the request and runs the validation on it. It can transform the raw data if need be, then run per field validators, object validation and if everything passes, it saves the data to the model. After that it follows the same READ path: transforms data to the requested format of the view.\n\nThe serializer can be used with data persistence or without. We will be looking at the flow where the end result will be data persistence. "}, {"n": 5, "screen": 4, "label": "Serializer __init__()", "notes": "Before we continue, One thing to keep in mind...\n\nthe serializer instantiates with these parameters. \n\nWhat will be important to us is the many, context and partial parameters."}, {"n": 6, "screen": 5, "label": "Write pipeline", "notes": "The write path for data persistence is this diagram. \n\nThe data is recieved from the view, passed through the validation process where:\n1. you can adjust the shape of the data (if you want)\n2. validate data per field,\n3. validate data using custom validator classes\n4. do object validation\n and if everything passes, the validated_data gets saved with create and update methods and then transformed at the last step before it is passed to the view."}, {"n": 7, "screen": 5, "label": "The cast", "notes": "These methods are the ones that hold your business logic. They are the ones that should be defined or overidden, but not all the time and not all of them at the same time.\nThe most common one is the validate_field, the next one to be defined is validate attrs.\n\nThe create,  update, save, to_internal_value and to _representation are the methods that are usually overriden in the nested serializers I am going to talk about later. \n\n\nThe to internal method is seldomly because we usually have the api contract written in a way you do not need to transform raw data before writing it to the database.\n\n\n"}, {"n": 8, "screen": 6, "label": "01 Validation", "notes": "Let's first talk about the write path which is more complex.  \nHere we will be talking about the business logic validation, not about data format/input validation which the framework does out of the box."}, {"n": 9, "screen": 7, "label": "validate_field()", "notes": "This is the most used form of validation. It checks just one field. For example  start: it checks if that the field does not contain data before a specific time. \nBut it validates only one field, what if you need simontanoius multiple field validation?"}, {"n": 10, "screen": 8, "label": "Cross-field trap", "notes": "That is where the validate(attrs) method comes in handy. \nYou can validate multiple fileds at the same time. \n\nIf the validation code becomes more generic, you use the same business logic across multiple serializers, then"}, {"n": 11, "screen": 9, "label": "Declarative validators", "notes": "you can use generic validator classes in the serializers' class Meta. \nIt is an inner configuration class. It allows you to not only apply generic validators but also put unique constraints on fields. "}, {"n": 12, "screen": 10, "label": "Don't override create()", "notes": "A different situation:\n\nIf you need a value to be passed into the serializer and not be persistent in the database, do not override create() just for that. Yes, you can pass the thalue through context, but a better way is by using a hidden field in the serializer.\n\nIt gets created at the start, passed through the whole serializer but it skips being persisted to the db.\n"}, {"n": 13, "screen": 11, "label": "02 Output", "notes": "we have covered the write path, now let's focus how we can modify the existing path of the output."}, {"n": 14, "screen": 12, "label": "Shaping output", "notes": "But, if you need to alter just one field on the read path, you can declare a SerializerMethodField on the field. \n\nIt is a read only field and is a much cleaner approach if you need to change just one output field."}, {"n": 15, "screen": 12, "label": "Shaping output · example", "notes": "If you need to change more than one field, then override the to_representation method. \n\nBut be mindful that it is used on both read and write paths."}, {"n": 16, "screen": 13, "label": "03 Nesting", "notes": "We have covered the basic read and write flows, now let's look at what happens if the data is nested."}, {"n": 17, "screen": 14, "label": "Silent N+1", "notes": "On the read path, if the data is nested, the request sends many=True serializer. That means that every track gets queried for each album wich can lead to the n+1 query problem.\n\nThe solution is prefetch_related at the query definition in the view. "}, {"n": 18, "screen": 15, "label": "Nested writes", "notes": "By design, the nested fields are not saved for you to the database, you have to save them yourself."}, {"n": 19, "screen": 16, "label": "Nested writes · diagram", "notes": "On the write path, the flow is the same as a non nested write to the point it comes to a nested field. Then it loops per field and does the whole validation flow from before per each field. \nAfter it gets the validated_data, it continues to persist the data. \n\nAnd here is where we actually need to override the create or update methods."}, {"n": 20, "screen": 16, "label": "create() for nested", "notes": "On POST requests,  you would first save the parent data then the child."}, {"n": 21, "screen": 17, "label": "update() sync", "notes": "One thing to note is that the update method is called by two request methods; PUT and PATCH, if you want the PATCH method, you should send in the partial=True to the serializer.\n\nHere is where it gets a bit tricky and the framework lets you decide what to do. You can either clear the whole row and rewrite it with the new data, or just replace the exact field you want to change. It is up to you."}, {"n": 22, "screen": 18, "label": "Shared-child gotcha", "notes": "If you have ListSerializers, the many=true wraps ONE child instance into a LISt Serializer. That serializer reuses it for every nested item. use local variables and not self. to keep the data intact."}, {"n": 23, "screen": 19, "label": "Decision map", "notes": "To sum up what to override or define:\n\nif you need to validate a single field, define the validate_field metod.\n\nif you need cross field validation, define the object validation.\n\nif you have generalized validators, use them in the class Meta.\n\nIf you have a variable that needs to stay just in the serializer, use a hidden field or override the save method.\n\nif you need you need to change the output shape, define the SerializerMethodField or override to_representation method."}, {"n": 24, "screen": 20, "label": "Recap", "notes": ""}];
+var idx = 0;
+var startTime = null;
+var timerInterval = null;
+var lastSyncAt = 0;
+
+var counterEl = document.getElementById('counter');
+var progressEl = document.getElementById('progressBar');
+var kickerEl = document.getElementById('curKicker');
+var labelEl = document.getElementById('curLabel');
+var notesEl = document.getElementById('curNotes');
+var nextLabelEl = document.getElementById('nextLabel');
+var nextNotesEl = document.getElementById('nextNotes');
+var listEl = document.getElementById('slideList');
+var prevBtn = document.getElementById('prevBtn');
+var nextBtn = document.getElementById('nextBtn');
+var timerEl = document.getElementById('timer');
+var syncBadge = document.getElementById('syncBadge');
+
+function buildList() {
+  listEl.innerHTML = '';
+  SLIDES.forEach(function(s, i) {
+    var b = document.createElement('button');
+    b.innerHTML = '<span class="num">' + String(i + 1).padStart(2, '0') + '</span>' + s.label;
+    b.addEventListener('click', function() { setIndex(i, true); });
+    listEl.appendChild(b);
+  });
+}
+
+function render() {
+  var s = SLIDES[idx];
+  counterEl.textContent = (idx + 1) + ' / ' + SLIDES.length;
+  progressEl.style.width = (((idx + 1) / SLIDES.length) * 100) + '%';
+  kickerEl.textContent = 'Slide ' + (idx + 1);
+  labelEl.textContent = s.label;
+  if (s.notes && s.notes.trim()) {
+    notesEl.textContent = s.notes;
+    notesEl.classList.remove('empty');
+  } else {
+    notesEl.textContent = 'No notes for this slide.';
+    notesEl.classList.add('empty');
+  }
+  var n = SLIDES[idx + 1];
+  if (n) {
+    nextLabelEl.textContent = n.label;
+    nextNotesEl.textContent = n.notes || '(no notes)';
+  } else {
+    nextLabelEl.textContent = 'End of deck';
+    nextNotesEl.textContent = '';
+  }
+  var items = listEl.querySelectorAll('button');
+  items.forEach(function(b, i) {
+    b.classList.toggle('current-item', i === idx);
+  });
+  var activeItem = items[idx];
+  if (activeItem) activeItem.scrollIntoView({ block: 'nearest' });
+  prevBtn.disabled = idx === 0;
+  nextBtn.disabled = idx === SLIDES.length - 1;
+}
+
+function setIndex(i, manual) {
+  idx = Math.max(0, Math.min(SLIDES.length - 1, i));
+  render();
+  if (manual) markManual();
+  if (!startTime) startTimer();
+}
+
+function markManual() {
+  syncBadge.textContent = 'manual';
+  syncBadge.classList.remove('live');
+}
+function markLive() {
+  syncBadge.textContent = 'synced to deck';
+  syncBadge.classList.add('live');
+  lastSyncAt = Date.now();
+}
+
+function startTimer() {
+  startTime = Date.now();
+  timerInterval = setInterval(function() {
+    var s = Math.floor((Date.now() - startTime) / 1000);
+    var mm = String(Math.floor(s / 60)).padStart(2, '0');
+    var ss = String(s % 60).padStart(2, '0');
+    timerEl.textContent = mm + ':' + ss;
+  }, 250);
+}
+timerEl.addEventListener('click', function() {
+  startTime = Date.now();
+  timerEl.textContent = '00:00';
+});
+
+prevBtn.addEventListener('click', function() { setIndex(idx - 1, true); });
+nextBtn.addEventListener('click', function() { setIndex(idx + 1, true); });
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+    e.preventDefault(); setIndex(idx + 1, true);
+  } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+    e.preventDefault(); setIndex(idx - 1, true);
+  } else if (e.key === 'Home') {
+    setIndex(0, true);
+  } else if (e.key === 'End') {
+    setIndex(SLIDES.length - 1, true);
+  }
+});
+
+var bc = null;
+try {
+  bc = new BroadcastChannel('drf-talk-sync');
+  bc.onmessage = function(ev) {
+    var d = ev.data;
+    if (d && d.type === 'nav' && typeof d.index === 'number') {
+      idx = Math.max(0, Math.min(SLIDES.length - 1, d.index));
+      render();
+      markLive();
+      if (!startTime) startTimer();
+    }
+  };
+  bc.postMessage({ type: 'request-state' });
+} catch (e) { /* BroadcastChannel unavailable, manual mode only */ }
+
+buildList();
+render();
+</script>
+</body>
+</html>
