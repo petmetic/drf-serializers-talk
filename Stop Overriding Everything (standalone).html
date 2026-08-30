@@ -415,6 +415,38 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (ev.data && ev.data.type === 'request-state') broadcast();
       };
     }
+
+    // Hard reset: the deck's own Reset button/R-key only moves the slide
+    // position back to 1 — it can't clear the per-slide reveal state that
+    // slides like Decision map and Recap keep (they're built to persist
+    // across ordinary navigation, on purpose). A full reload is the only
+    // way to actually zero that state, so we intercept both reset paths
+    // and force one, landing back on slide 1.
+    function hardReset() {
+      setTimeout(function () {
+        location.hash = '1';
+        location.reload();
+      }, 30);
+    }
+    function isEditableTarget() {
+      var el = document.activeElement;
+      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+    }
+    document.addEventListener('click', function (e) {
+      var path = e.composedPath ? e.composedPath() : [e.target];
+      for (var i = 0; i < path.length; i++) {
+        var el = path[i];
+        if (el && el.classList && el.classList.contains('reset')) {
+          hardReset();
+          break;
+        }
+      }
+    }, true);
+    window.addEventListener('keydown', function (e) {
+      if ((e.key === 'r' || e.key === 'R') && !e.metaKey && !e.ctrlKey && !e.altKey && !isEditableTarget()) {
+        hardReset();
+      }
+    }, true);
   })();
   </script>
 </body>

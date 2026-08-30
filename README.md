@@ -44,15 +44,19 @@ any local static server) is the reliable path. Either way, the notes window
 also works perfectly well as a manual, click-through set of note cards if
 sync doesn't connect.
 
-**Known limitation — the deck's Reset button doesn't reset everything.**
-The deck keeps every slide mounted (hidden, not removed) so state like
-form inputs or embedded video survives navigation — that's intentional,
-documented behavior of the underlying deck component, not something this
-repo's scripts touch. One side effect: the "Decision map" slide reveals its
-six rows one at a time as you advance past it, and that reveal state is
-*not* cleared by Reset (R) or by navigating back to it — if you've already
-played through it once, it'll show fully revealed on your next pass. If you
-need a truly clean run-through, reload the page instead of using Reset.
+**Reset (button or "R") does a full reload.** The deck keeps every slide
+mounted (hidden, not removed) so state like form inputs or embedded video
+survives ordinary navigation — that's intentional, documented behavior of
+the underlying deck component. One side effect: seven slides have their own
+progressive reveal (Two directions, Write pipeline, Serializer `__init__()`,
+Silent N+1, Nested writes, Decision map, Recap), and that reveal state lives
+outside the deck's own navigation state, in a place nothing — including the
+deck's native Reset — can reach to clear it in place. The only way to
+actually zero it is to reload the page, so this repo's added script
+intercepts both the Reset button and the R key and forces a real
+`location.reload()` back to slide 1 instead of the deck's normal instant
+in-place jump. Expect a brief visible reload flash each time you press
+Reset — that's the tradeoff for it being a genuine full reset.
 
 ## Editing
 
